@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>מערכת סידור עבודה | חדר כושר</title>
+  <meta name="description" content="מערכת לבניית סידור עבודה שבועי לחדר כושר: קבלה בוקר/ערב ושיבוץ מאמנים עם שעות אישיות. הפקת PDF (הדפסה) + הפקת DOCX עם טבלה." />
+
+  <!-- DOCX export (needs internet) -->
+  <script src="https://unpkg.com/docx@8.5.0/build/index.js"></script>
+  <script src="https://unpkg.com/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#000;
+      --stroke:#2a2a2a;
+      --text:#fff;
+      --muted:#d7d7d7;
+      --red:#ff1f1f;
+      --shadow: 0 18px 60px rgba(0,0,0,.55);
+      --radius: 18px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, "Segoe UI", Arial, "Noto Sans Hebrew", sans-serif;
+      background:
+        radial-gradient(900px 520px at 80% 0%, rgba(255,31,31,.16), transparent 62%),
+        radial-gradient(900px 520px at 15% 30%, rgba(255,255,255,.06), transparent 62%),
+        var(--bg);
+      color:var(--text);
+      line-height:1.5;
+      padding:18px;
+    }
+    .wrap{max-width:1250px;margin:0 auto}
+    header{
+      display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;
+      padding:12px 4px 16px;border-bottom:1px solid var(--stroke);
+      margin-bottom:16px;
+    }
+    .brand{font-weight:900;letter-spacing:.2px;font-size:18px;display:flex;align-items:center;gap:10px}
+    .dot{width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 16px rgba(255,31,31,.35)}
+    .pill{
+      display:inline-flex;align-items:center;gap:8px;
+      border:1px solid var(--stroke);
+      background: rgba(255,255,255,.04);
+      padding:8px 12px;border-radius:999px;color:var(--muted);
+      font-size:12px;
+    }
+
+    .grid{display:grid;grid-template-columns:1.05fr .95fr;gap:14px}
+    @media (max-width:1050px){ .grid{grid-template-columns:1fr;} }
+
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));
+      border:1px solid var(--stroke);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding:14px;
+    }
+    h1{margin:0 0 6px;font-size:26px}
+    .sub{margin:0;color:var(--muted);font-size:13px}
+    .sectionTitle{margin:0 0 10px;font-size:16px;font-weight:900}
+
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    @media (max-width:650px){ .row{grid-template-columns:1fr;} }
+    label{display:block;margin:10px 0 6px;font-weight:900}
+
+    input{
+      width:100%;
+      padding:10px 12px;
+      border-radius:12px;
+      border:1px solid var(--stroke);
+      background:#0d0d0d;
+      color:var(--text);
+      outline:none;
+    }
+    input[type="time"]{padding:8px 10px}
+    .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+    button{
+      border:none;border-radius:12px;padding:10px 12px;font-weight:900;cursor:pointer;color:var(--text);
+      background: rgba(255,255,255,.06);border:1px solid var(--stroke);
+      transition: transform .08s ease, filter .18s ease, background .18s ease;
+    }
+    button:hover{transform:translateY(-1px);filter:brightness(1.05)}
+    button:active{transform:translateY(0px) scale(.99)}
+    .primary{background: linear-gradient(135deg, rgba(255,31,31,.95), rgba(184,15,15,.85));border-color: rgba(255,31,31,.55);}
+    .ghost{background: rgba(255,255,255,.03)}
+    .danger{background: rgba(255,31,31,.12);border-color: rgba(255,31,31,.35);}
+    .small{font-size:12px;color:var(--muted)}
+    .hint{
+      margin-top:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--stroke);
+      background: rgba(255,255,255,.03);color:var(--muted);font-size:12px;line-height:1.45;
+    }
+    .err{
+      display:none;margin-top:10px;padding:10px 12px;border-radius:12px;
+      border:1px solid rgba(255,31,31,.4);background: rgba(255,31,31,.10);color:var(--text);font-size:13px;
+    }
+    .kpi{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+    .kpi .pill{background: rgba(255,255,255,.03)}
+
+    table{
+      width:100%;border-collapse:collapse;overflow:hidden;border-radius:14px;border:1px solid var(--stroke);
+    }
+    th, td{
+      padding:10px 10px;border-bottom:1px solid var(--stroke);vertical-align:top;font-size:13px;
+    }
+    th{text-align:right;background: rgba(255,31,31,.10);color:var(--text);font-weight:900}
+    tr:last-child td{border-bottom:none}
+
+    .previewWrap{max-height:600px;overflow:auto;border-radius:14px;border:1px solid var(--stroke);}
+    .badgeMini{
+      display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;
+      border:1px solid var(--stroke);background: rgba(255,255,255,.03);color:var(--muted);font-size:12px;margin-top:10px;
+    }
+
+    .dayHeaderRow td{
+      background: rgba(255,31,31,.14);
+      font-weight:900;
+      border-bottom:1px solid rgba(255,31,31,.35);
+    }
+    .roleCell{white-space:nowrap;font-weight:900}
+    .hoursCell{white-space:nowrap}
+    .nameInput{min-width:160px}
+    .timeRow{display:flex;gap:8px;align-items:center}
+    .timeRow input{width:120px}
+
+    /* ===== Print styles for Print-to-PDF (Hebrew-safe) ===== */
+    @media print{
+      body{background:#fff;color:#000;padding:0}
+      header, .grid .card:first-child, .hint, .badgeMini, .kpi, .err { display:none !important; }
+      .grid{grid-template-columns:1fr;gap:0}
+      .card{box-shadow:none;border:0;border-radius:0;background:#fff;color:#000}
+      th{background:#f2f2f2 !important;color:#000 !important}
+      table{border:1px solid #000}
+      th, td{border-bottom:1px solid #bbb;font-size:11px}
+      .dayHeaderRow td{background:#f2f2f2 !important}
+      .printHeader{display:block !important}
+      input{border:0 !important;background:transparent !important;color:#000 !important;padding:0 !important}
+      .timeRow input{width:auto}
+    }
+    .printHeader{display:none;margin-bottom:12px}
+    .printTitle{font-weight:900;font-size:18px;margin:0}
+    .printMeta{margin:4px 0 0;font-size:12px;color:#222}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand"><span class="dot"></span> מערכת סידור עבודה | חדר כושר</div>
+      <div class="pill">תצוגה לפי שורות • PDF (הדפסה) • DOCX (טבלה)</div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h1>בניית סידור עבודה שבועי</h1>
+        <p class="sub">האתר יודע להפיק גם DOCX עם טבלה. שים לב: יצוא DOCX דורש אינטרנט לטעינת ספריית docx.js.</p>
+
+        <div class="row">
+          <div>
+            <label for="week">שבוע</label>
+            <input id="week" type="week" />
+            <div class="small">אם אין בחירת שבוע — השתמש בתאריך התחלה (יום ראשון) למטה.</div>
+          </div>
+          <div>
+            <label for="weekStart">תאריך התחלת שבוע (חלופי)</label>
+            <input id="weekStart" type="date" />
+            <div class="small">המערכת תיישר לתחילת שבוע (יום א׳).</div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label>שעות קבלה – בוקר (גלובלי לשבוע)</label>
+            <div class="row">
+              <input id="mStart" type="time" value="08:00" />
+              <input id="mEnd" type="time" value="15:00" />
+            </div>
+          </div>
+          <div>
+            <label>שעות קבלה – ערב (גלובלי לשבוע)</label>
+            <div class="row">
+              <input id="eStart" type="time" value="15:00" />
+              <input id="eEnd" type="time" value="22:00" />
+            </div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label for="gymName">שם חדר הכושר (יופיע ב־PDF/DOCX)</label>
+            <input id="gymName" type="text" placeholder="לדוגמה: Gym X נתניה" />
+          </div>
+          <div>
+            <label for="weekNotes">הערות לשבוע (אופציונלי)</label>
+            <input id="weekNotes" type="text" placeholder="לדוגמה: עומסים / חגים / שינוי שעות" />
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="primary" id="btnBuild">בנה לוח לשבוע</button>
+          <button class="ghost" id="btnClear">נקה שמות</button>
+          <button class="danger" id="btnPrintPdf" disabled>הפק PDF (הדפסה בעברית)</button>
+          <button class="ghost" id="btnDocx" disabled>הפק DOCX (טבלה)</button>
+        </div>
+
+        <div class="kpi" id="kpis"></div>
+
+        <div class="hint">
+          PDF: מופק בהדפסה כדי לשמור על עברית תקינה.<br/>
+          DOCX: הקובץ יכיל טבלה “לפי שורות” (יום → תפקיד → שם → שעות), כולל שורות כותרת ליום.
+        </div>
+
+        <div class="err" id="errBox"></div>
+      </div>
+
+      <div class="card" id="previewCard">
+        <div class="printHeader" id="printHeader">
+          <p class="printTitle" id="phTitle">סידור עבודה</p>
+          <p class="printMeta" id="phMeta"></p>
+        </div>
+
+        <div class="sectionTitle">סידור עבודה (עריכה + תצוגה)</div>
+        <div class="previewWrap">
+          <table id="previewTable" aria-label="סידור עבודה לפי שורות">
+            <thead>
+              <tr>
+                <th style="width:160px">יום</th>
+                <th style="width:170px">תפקיד</th>
+                <th>שם</th>
+                <th style="width:210px">שעות</th>
+              </tr>
+            </thead>
+            <tbody id="tbody">
+              <tr><td colspan="4" class="small">בחר שבוע ולחץ “בנה לוח לשבוע”.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="badgeMini" id="weekLabel">שבוע: —</div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+
+  const weekEl = $("week");
+  const weekStartEl = $("weekStart");
+  const mStartEl = $("mStart");
+  const mEndEl = $("mEnd");
+  const eStartEl = $("eStart");
+  const eEndEl = $("eEnd");
+  const gymNameEl = $("gymName");
+  const notesEl = $("weekNotes");
+
+  const btnBuild = $("btnBuild");
+  const btnClear = $("btnClear");
+  const btnPrintPdf = $("btnPrintPdf");
+  const btnDocx = $("btnDocx");
+
+  const tbody = $("tbody");
+  const weekLabel = $("weekLabel");
+  const errBox = $("errBox");
+  const kpis = $("kpis");
+
+  const phTitle = $("phTitle");
+  const phMeta = $("phMeta");
+
+  const dayNames = ["יום א׳","יום ב׳","יום ג׳","יום ד׳","יום ה׳","יום ו׳","שבת"];
+  let currentWeekDates = [];
+
+  function showErr(msg){ errBox.style.display = "block"; errBox.textContent = msg; }
+  function clearErr(){ errBox.style.display = "none"; errBox.textContent = ""; }
+
+  function parseWeekInput(value){
+    const m = /^(\d{4})-W(\d{2})$/.exec(value || "");
+    if (!m) return null;
+    const year = Number(m[1]);
+    const week = Number(m[2]);
+    const simple = new Date(Date.UTC(year, 0, 1 + (week - 1) * 7));
+    const dow = simple.getUTCDay();
+    const ISOweekStart = new Date(simple);
+    if (dow <= 4) ISOweekStart.setUTCDate(simple.getUTCDate() - dow + 1);
+    else ISOweekStart.setUTCDate(simple.getUTCDate() + 8 - dow);
+    const sunday = new Date(ISOweekStart);
+    sunday.setUTCDate(ISOweekStart.getUTCDate() - 1);
+    return new Date(Date.UTC(sunday.getUTCFullYear(), sunday.getUTCMonth(), sunday.getUTCDate()));
+  }
+
+  function alignToSunday(date){
+    const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const day = d.getDay();
+    d.setDate(d.getDate() - day);
+    return d;
+  }
+
+  function formatDate(d){
+    const dd = String(d.getDate()).padStart(2,"0");
+    const mm = String(d.getMonth()+1).padStart(2,"0");
+    const yy = d.getFullYear();
+    return `${dd}/${mm}/${yy}`;
+  }
+
+  function buildWeekDates(sunday){
+    const arr = [];
+    for (let i=0;i<7;i++){
+      const d = new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate());
+      d.setDate(d.getDate() + i);
+      arr.push(d);
+    }
+    return arr;
+  }
+
+  function getWeekSunday(){
+    if (weekEl.value){
+      const w = parseWeekInput(weekEl.value);
+      if (w) return new Date(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate());
+    }
+    if (weekStartEl.value){
+      const parts = weekStartEl.value.split("-").map(Number);
+      if (parts.length === 3){
+        const d = new Date(parts[0], parts[1]-1, parts[2]);
+        return alignToSunday(d);
+      }
+    }
+    return null;
+  }
+
+  function validateTimes(){
+    const ms = mStartEl.value, me = mEndEl.value, es = eStartEl.value, ee = eEndEl.value;
+    if (!ms || !me || !es || !ee) return {ok:false, msg:"נא לבחור שעות משמרת (בוקר/ערב)."};
+    if (ms >= me) return {ok:false, msg:"שעות בוקר לא תקינות (התחלה חייבת להיות לפני סיום)."};
+    if (es >= ee) return {ok:false, msg:"שעות ערב לא תקינות (התחלה חייבת להיות לפני סיום)."};
+    return {ok:true};
+  }
+
+  function addDayHeaderRow(dayIndex){
+    const tr = document.createElement("tr");
+    tr.className = "dayHeaderRow";
+    const td = document.createElement("td");
+    td.colSpan = 4;
+    td.textContent = `${dayNames[dayIndex]} — ${formatDate(currentWeekDates[dayIndex])}`;
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  }
+
+  function addWorkRow({dayIndex, roleLabel, nameKey, hoursMode, defaultStart, defaultEnd, fixedHoursText}){
+    const tr = document.createElement("tr");
+
+    const tdDay = document.createElement("td");
+    tdDay.textContent = ""; // day appears in header row
+
+    const tdRole = document.createElement("td");
+    tdRole.className = "roleCell";
+    tdRole.textContent = roleLabel;
+
+    const tdName = document.createElement("td");
+    const nameInput = document.createElement("input");
+    nameInput.type = "text";
+    nameInput.className = "nameInput";
+    nameInput.placeholder = "שם...";
+    nameInput.setAttribute("data-namekey", nameKey);
+    nameInput.setAttribute("data-day", String(dayIndex));
+    tdName.appendChild(nameInput);
+
+    const tdHours = document.createElement("td");
+    tdHours.className = "hoursCell";
+
+    if (hoursMode === "fixed"){
+      tdHours.textContent = fixedHoursText;
+      tdHours.setAttribute("data-fixedhours", fixedHoursText);
+    } else {
+      const wrap = document.createElement("div");
+      wrap.className = "timeRow";
+
+      const s = document.createElement("input");
+      s.type = "time";
+      s.value = defaultStart;
+      s.setAttribute("data-tskey", nameKey);
+      s.setAttribute("data-day", String(dayIndex));
+
+      const e = document.createElement("input");
+      e.type = "time";
+      e.value = defaultEnd;
+      e.setAttribute("data-tekey", nameKey);
+      e.setAttribute("data-day", String(dayIndex));
+
+      wrap.appendChild(s);
+      wrap.appendChild(e);
+      tdHours.appendChild(wrap);
+    }
+
+    tr.appendChild(tdDay);
+    tr.appendChild(tdRole);
+    tr.appendChild(tdName);
+    tr.appendChild(tdHours);
+    tbody.appendChild(tr);
+  }
+
+  function buildTable(){
+    clearErr();
+
+    const v = validateTimes();
+    if (!v.ok){ showErr(v.msg); return; }
+
+    const sunday = getWeekSunday();
+    if (!sunday){ showErr("נא לבחור שבוע (או תאריך התחלה) ואז ללחוץ “בנה לוח לשבוע”."); return; }
+
+    currentWeekDates = buildWeekDates(sunday);
+    tbody.innerHTML = "";
+
+    const fixedMorning = `${mStartEl.value}–${mEndEl.value}`;
+    const fixedEvening = `${eStartEl.value}–${eEndEl.value}`;
+
+    for (let i=0;i<7;i++){
+      addDayHeaderRow(i);
+
+      addWorkRow({ dayIndex:i, roleLabel:"קבלה – בוקר", nameKey:"reception_morning", hoursMode:"fixed", fixedHoursText: fixedMorning });
+      addWorkRow({ dayIndex:i, roleLabel:"קבלה – ערב", nameKey:"reception_evening", hoursMode:"fixed", fixedHoursText: fixedEvening });
+
+      for (let t=1;t<=3;t++){
+        addWorkRow({ dayIndex:i, roleLabel:`מאמן/ת ${t}`, nameKey:`trainer_${t}`, hoursMode:"trainer", defaultStart:"08:00", defaultEnd:"22:00" });
+      }
+    }
+
+    const title = `${formatDate(currentWeekDates[0])} – ${formatDate(currentWeekDates[6])}`;
+    weekLabel.textContent = `שבוע: ${title}`;
+
+    btnPrintPdf.disabled = false;
+    btnDocx.disabled = false;
+    renderKPIs();
+  }
+
+  function clearNames(){
+    clearErr();
+    tbody.querySelectorAll('input[type="text"]').forEach(inp => inp.value = "");
+    renderKPIs();
+  }
+
+  function collectScheduleRows(){
+    // Return a flat list of rows suitable for DOCX table:
+    // Day header rows + work rows.
+    const rows = [];
+    if (!currentWeekDates.length) return rows;
+
+    for (let i=0;i<7;i++){
+      rows.push({kind:"dayHeader", day:`${dayNames[i]} — ${formatDate(currentWeekDates[i])}`});
+
+      // Reception Morning
+      const rmName = (tbody.querySelector(`input[data-namekey="reception_morning"][data-day="${i}"]`)?.value || "").trim();
+      rows.push({kind:"work", day:"", role:"קבלה – בוקר", name: rmName, hours: `${mStartEl.value}–${mEndEl.value}`});
+
+      // Reception Evening
+      const reName = (tbody.querySelector(`input[data-namekey="reception_evening"][data-day="${i}"]`)?.value || "").trim();
+      rows.push({kind:"work", day:"", role:"קבלה – ערב", name: reName, hours: `${eStartEl.value}–${eEndEl.value}`});
+
+      // Trainers
+      for (let t=1;t<=3;t++){
+        const key = `trainer_${t}`;
+        const name = (tbody.querySelector(`input[data-namekey="${key}"][data-day="${i}"]`)?.value || "").trim();
+        const start = (tbody.querySelector(`input[data-tskey="${key}"][data-day="${i}"]`)?.value || "08:00");
+        const end = (tbody.querySelector(`input[data-tekey="${key}"][data-day="${i}"]`)?.value || "22:00");
+        rows.push({kind:"work", day:"", role:`מאמן/ת ${t}`, name, hours: `${start}–${end}`});
+      }
+    }
+    return rows;
+  }
+
+  function renderKPIs(){
+    kpis.innerHTML = "";
+    if (!currentWeekDates.length) return;
+
+    const data = collectScheduleRows();
+    const filledReception = data.filter(r => r.kind==="work" && (r.role==="קבלה – בוקר" || r.role==="קבלה – ערב") && r.name).length;
+    const trainersCount = data.filter(r => r.kind==="work" && r.role.startsWith("מאמן") && r.name).length;
+
+    const p1 = document.createElement("div");
+    p1.className="pill";
+    p1.textContent = `שיבוצי קבלה: ${filledReception}/14`;
+
+    const p2 = document.createElement("div");
+    p2.className="pill";
+    p2.textContent = `סה״כ מאמנים משובצים: ${trainersCount}`;
+
+    const p3 = document.createElement("div");
+    p3.className="pill";
+    p3.textContent = `שעות קבלה: בוקר ${mStartEl.value}–${mEndEl.value} | ערב ${eStartEl.value}–${eEndEl.value}`;
+
+    kpis.appendChild(p1); kpis.appendChild(p2); kpis.appendChild(p3);
+  }
+
+  function refreshFixedHoursCells(){
+    if (!currentWeekDates.length) return;
+    const fixedMorning = `${mStartEl.value}–${mEndEl.value}`;
+    const fixedEvening = `${eStartEl.value}–${eEndEl.value}`;
+
+    [...tbody.querySelectorAll("tr")].forEach(tr => {
+      const tds = tr.querySelectorAll("td");
+      if (tds.length !== 4) return;
+      const role = (tds[1]?.textContent || "").trim();
+      if (role === "קבלה – בוקר") tds[3].textContent = fixedMorning;
+      if (role === "קבלה – ערב") tds[3].textContent = fixedEvening;
+    });
+  }
+
+  function printToPdf(){
+    clearErr();
+    if (!currentWeekDates.length){
+      showErr("אין לוח לשבוע עדיין. לחץ “בנה לוח לשבוע”.");
+      return;
+    }
+    const gymName = (gymNameEl.value || "חדר כושר").trim();
+    const notes = (notesEl.value || "").trim();
+    const range = `${formatDate(currentWeekDates[0])} – ${formatDate(currentWeekDates[6])}`;
+    const timesM = `${mStartEl.value}–${mEndEl.value}`;
+    const timesE = `${eStartEl.value}–${eEndEl.value}`;
+
+    phTitle.textContent = `${gymName} — סידור עבודה שבועי`;
+    phMeta.textContent = `שבוע: ${range} | קבלה בוקר: ${timesM} | קבלה ערב: ${timesE}${notes ? " | הערות: " + notes : ""}`;
+
+    window.print();
+  }
+
+  function ensureDocxLib(){
+    return window.docx && window.saveAs;
+  }
+
+  async function exportDocx(){
+    clearErr();
+    if (!currentWeekDates.length){
+      showErr("אין לוח לשבוע עדיין. לחץ “בנה לוח לשבוע”.");
+      return;
+    }
+    if (!ensureDocxLib()){
+      showErr("ספריות DOCX לא נטענו. בדוק חיבור אינטרנט ורענן את הדף.");
+      return;
+    }
+
+    const gymName = (gymNameEl.value || "חדר כושר").trim();
+    const notes = (notesEl.value || "").trim();
+    const range = `${formatDate(currentWeekDates[0])} – ${formatDate(currentWeekDates[6])}`;
+    const timesM = `${mStartEl.value}–${mEndEl.value}`;
+    const timesE = `${eStartEl.value}–${eEndEl.value}`;
+
+    const rows = collectScheduleRows();
+
+    const {
+      Document, Packer, Paragraph, TextRun,
+      Table, TableRow, TableCell, WidthType,
+      AlignmentType, BorderStyle, HeadingLevel
+    } = window.docx;
+
+    const cellBorders = {
+      top: { style: BorderStyle.SINGLE, size: 1, color: "999999" },
+      bottom: { style: BorderStyle.SINGLE, size: 1, color: "999999" },
+      left: { style: BorderStyle.SINGLE, size: 1, color: "999999" },
+      right: { style: BorderStyle.SINGLE, size: 1, color: "999999" },
+    };
+
+    function p(text, opts={}){
+      return new Paragraph({
+        bidirectional: true,
+        alignment: AlignmentType.RIGHT,
+        children: [new TextRun({text, font:"Arial", ...opts})],
+      });
+    }
+
+    function headerCell(text){
+      return new TableCell({
+        borders: cellBorders,
+        width: { size: 25, type: WidthType.PERCENTAGE },
+        children: [p(text, {bold:true})],
+      });
+    }
+
+    function bodyCell(text, span=1, bold=false){
+      return new TableCell({
+        borders: cellBorders,
+        columnSpan: span,
+        children: [p(text || "", {bold})],
+      });
+    }
+
+    const tableRows = [];
+
+    // Header row
+    tableRows.push(new TableRow({
+      children: [
+        headerCell("יום"),
+        headerCell("תפקיד"),
+        headerCell("שם"),
+        headerCell("שעות"),
+      ]
+    }));
+
+    // Body rows (day headers span 4 columns)
+    for (const r of rows){
+      if (r.kind === "dayHeader"){
+        tableRows.push(new TableRow({
+          children: [bodyCell(r.day, 4, true)]
+        }));
+      } else {
+        tableRows.push(new TableRow({
+          children: [
+            bodyCell(r.day || ""),
+            bodyCell(r.role || ""),
+            bodyCell(r.name || ""),
+            bodyCell(r.hours || ""),
+          ]
+        }));
+      }
+    }
+
+    const table = new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      rows: tableRows,
+    });
+
+    const doc = new Document({
+      sections: [{
+        properties: {},
+        children: [
+          new Paragraph({
+            bidirectional: true,
+            alignment: AlignmentType.RIGHT,
+            heading: HeadingLevel.HEADING_1,
+            children: [new TextRun({text: `${gymName} — סידור עבודה שבועי`, bold:true, font:"Arial"})],
+          }),
+          p(`שבוע: ${range}`),
+          p(`שעות קבלה בוקר: ${timesM}    שעות קבלה ערב: ${timesE}`),
+          notes ? p(`הערות: ${notes}`) : new Paragraph({text:""}),
+          new Paragraph({text:""}),
+          table,
+        ]
+      }]
+    });
+
+    const blob = await Packer.toBlob(doc);
+    const fname = `shift-schedule-${currentWeekDates[0].getFullYear()}-${String(currentWeekDates[0].getMonth()+1).padStart(2,"0")}-${String(currentWeekDates[0].getDate()).padStart(2,"0")}.docx`;
+    window.saveAs(blob, fname);
+  }
+
+  btnBuild.addEventListener("click", buildTable);
+  btnClear.addEventListener("click", clearNames);
+  btnPrintPdf.addEventListener("click", printToPdf);
+  btnDocx.addEventListener("click", exportDocx);
+
+  [mStartEl,mEndEl,eStartEl,eEndEl].forEach(el => el.addEventListener("change", () => {
+    refreshFixedHoursCells();
+    renderKPIs();
+  }));
+  tbody.addEventListener("input", () => renderKPIs());
+
+  // Default weekStart: current week's Sunday
+  const today = new Date();
+  const sunday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay());
+  const yyyy = sunday.getFullYear();
+  const mm = String(sunday.getMonth()+1).padStart(2,"0");
+  const dd = String(sunday.getDate()).padStart(2,"0");
+  weekStartEl.value = `${yyyy}-${mm}-${dd}`;
+
+})();
+</script>
+</body>
+</html>
